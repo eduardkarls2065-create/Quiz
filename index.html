@@ -1,0 +1,477 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+    <title>Petit Quiz Pour Toi Aurore ❤️</title>
+    <!-- Chargement de Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chargement des polices élégantes Google Fonts -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&family=Playfair+Display:ital,wght@0,600;0,700;1,500&display=swap" rel="stylesheet">
+    
+    <style>
+        /* Configuration des polices */
+        body {
+            font-family: 'Inter', sans-serif;
+        }
+        .font-romantic {
+            font-family: 'Playfair Display', serif;
+        }
+
+        /* =====================================================================
+           PHOTO DE FOND ROMANTIQUE
+           Remplacez simplement l'URL ci-dessous par le lien de votre propre photo
+           ===================================================================== */
+        .romantic-bg {
+            background-image: url('https://images.unsplash.com/photo-1518199266791-5375a83190b7?auto=format&fit=crop&w=1920&q=80');
+            background-size: cover;
+            background-position: center;
+            background-repeat: no-repeat;
+            /* Effet de flou doux sur l'image de fond */
+            filter: blur(8px);
+            transform: scale(1.06); /* Évite les bords blancs dus au flou */
+        }
+            
+        /* Animation douce de transition pour le changement de question */
+        .question-transition {
+            transition: opacity 0.35s ease, transform 0.35s ease;
+        }
+        .question-hidden {
+            opacity: 0;
+            transform: translateY(8px);
+        }
+        .question-visible {
+            opacity: 1;
+            transform: translateY(0);
+        }
+
+        /* Animation d'apparition pour la petite fenêtre finale */
+        @keyframes popIn {
+            0% {
+                opacity: 0;
+                transform: scale(0.88) translateY(15px);
+            }
+            100% {
+                opacity: 1;
+                transform: scale(1) translateY(0);
+            }
+        }
+        .modal-animate {
+            animation: popIn 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+        }
+
+        /* Animation légère des cœurs flottants */
+        @keyframes floatHeart {
+            0%, 100% { transform: translateY(0) scale(1); }
+            50% { transform: translateY(-6px) scale(1.08); }
+        }
+        .heart-beat {
+            animation: floatHeart 2.5s ease-in-out infinite;
+        }
+
+        /* Animation douce pour le petit message taquin quand on clique sur "Non" */
+        @keyframes gentleBounce {
+            0% { opacity: 0; transform: translateY(-6px) scale(0.96); }
+            60% { opacity: 1; transform: translateY(2px) scale(1.02); }
+            100% { opacity: 1; transform: translateY(0) scale(1); }
+        }
+        .no-feedback-animate {
+            animation: gentleBounce 0.35s ease-out forwards;
+        }
+
+        
+        .btn {
+  font-size: 16px;
+  touch-action: manipulation; /* Supprime le délai au toucher sur mobile */
+}
+    </style>
+</head>
+<body class="relative min-h-screen w-full overflow-hidden flex items-center justify-center p-4 bg-rose-950">
+
+    <!-- Arrière-plan photo romantique flouté + voile chaleureux -->
+    <div class="fixed inset-0 romantic-bg z-0" aria-hidden="true"></div>
+    <div class="fixed inset-0 bg-gradient-to-br from-rose-950/55 via-pink-900/40 to-amber-950/50 z-0" aria-hidden="true"></div>
+
+    <!-- =====================================================================
+         PETIT TABLEAU FIXE DU QUIZ
+         La taille du tableau reste identique, seul le contenu interne s'adapte
+         ===================================================================== -->
+    <main id="quiz-card" class="relative z-10 w-full max-w-md bg-white/85 backdrop-blur-md border border-white/60 rounded-3xl shadow-2xl p-6 sm:p-8 text-center flex flex-col justify-between min-h-[380px] sm:min-h-[400px] transition-all duration-300">
+        
+        <!-- En-tête du tableau avec indicateur d'étape -->
+        <div>
+            <div class="inline-flex items-center gap-2 px-3.5 py-1 rounded-full bg-rose-100/90 text-rose-700 text-xs font-semibold tracking-wide uppercase mb-4 shadow-sm">
+                <span>❤️</span>
+                <span id="step-indicator">Question 1 sur 4</span>
+            </div>
+
+            <!-- Barre de progression discrète -->
+            <div class="w-full h-1.5 bg-rose-200/70 rounded-full overflow-hidden mb-4">
+                <div id="progress-bar" class="h-full bg-gradient-to-r from-rose-400 to-pink-600 rounded-full transition-all duration-500" style="width: 25%;"></div>
+            </div>
+        </div>
+
+        <!-- Zone centrale où s'affichent les questions et le petit message si "Non" -->
+        <div class="flex-1 flex flex-col items-center justify-center px-2 my-2">
+            <h1 id="question-text" class="font-romantic text-2xl sm:text-3xl text-rose-950 font-semibold leading-snug question-transition question-visible">
+                Chargement de la question...
+            </h1>
+
+            <!-- Petit message qui apparaît uniquement si "Non" est cliqué (à partir de la question 2) -->
+            <div id="no-message-box" class="hidden mt-3 px-4 py-2 rounded-2xl bg-rose-100/90 border border-rose-200 text-rose-800 text-sm sm:text-base font-medium shadow-sm">
+                <p id="no-message-text"></p>
+            </div>
+        </div>
+
+        <!-- Zone des boutons de réponse (passe de 2 choix Oui/Non à 2 nouveaux choix si "Non") -->
+        <div id="buttons-container" class="pt-3">
+            <!-- Boutons initiaux Oui / Non -->
+            <div id="default-buttons" class="grid grid-cols-2 gap-4">
+                <button 
+                    type="button"
+                    onclick="handleAnswer('Oui')"
+                    class="w-full py-3.5 px-6 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 active:scale-95 text-white font-semibold text-base sm:text-lg shadow-lg shadow-rose-500/30 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-4 focus:ring-rose-300">
+                    Oui 💖
+                </button>
+
+                <button 
+                    type="button"
+                    onclick="handleNoClick()"
+                    class="w-full py-3.5 px-6 rounded-2xl bg-white/90 hover:bg-rose-50 active:scale-95 text-rose-800 border border-rose-200 font-semibold text-base sm:text-lg shadow-md transition-all duration-200 cursor-pointer focus:outline-none focus:ring-4 focus:ring-rose-200">
+                    Non 🤍
+                </button>
+            </div>
+
+            <!-- 2 autres choix qui apparaissent si "Non" est cliqué à partir de la 2ème question -->
+            <div id="extra-choices-buttons" class="hidden grid-cols-1 sm:grid-cols-2 gap-3">
+                <button 
+                    id="extra-choice-1"
+                    type="button"
+                    onclick="handleExtraChoice(1)"
+                    class="w-full py-3 px-4 rounded-2xl bg-gradient-to-r from-rose-500 to-pink-600 hover:from-rose-600 hover:to-pink-700 active:scale-95 text-white font-semibold text-sm sm:text-base shadow-lg shadow-rose-500/30 transition-all duration-200 cursor-pointer focus:outline-none focus:ring-4 focus:ring-rose-300">
+                    Choix 1
+                </button>
+
+                <button 
+                    id="extra-choice-2"
+                    type="button"
+                    onclick="handleExtraChoice(2)"
+                    class="w-full py-3 px-4 rounded-2xl bg-rose-100 hover:bg-rose-200/80 active:scale-95 text-rose-900 border border-rose-300 font-semibold text-sm sm:text-base shadow-md transition-all duration-200 cursor-pointer focus:outline-none focus:ring-4 focus:ring-rose-200">
+                    Choix 2
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- =====================================================================
+         PETITE FENÊTRE FINALE (S'ouvre automatiquement après la 4ème réponse)
+         ===================================================================== -->
+    <div id="final-modal" class="fixed inset-0 z-20 hidden items-center justify-center p-4 bg-rose-950/60 backdrop-blur-sm">
+        <div class="w-full max-w-sm bg-gradient-to-b from-white to-rose-50 border border-rose-200 rounded-3xl shadow-2xl p-6 sm:p-8 text-center modal-animate relative">
+            
+            <!-- Icône décorative -->
+            <div class="w-16 h-16 mx-auto mb-4 rounded-full bg-rose-100 flex items-center justify-center text-3xl shadow-inner heart-beat">
+                💌
+            </div>
+
+            <!-- Titre de la petite fenêtre -->
+            <h2 id="final-title" class="font-romantic text-2xl sm:text-3xl font-bold text-rose-900 mb-3">
+                Pour Toi...
+            </h2>
+
+            <!-- Conteneur du message personnalisé -->
+            <div class="bg-white/80 border border-rose-100 rounded-2xl p-4 mb-6 shadow-sm">
+                <p id="final-message" class="text-rose-950/90 text-base sm:text-lg leading-relaxed whitespace-pre-line font-normal">
+                    <!-- Le message défini dans le script ci-dessous s'affichera ici -->
+                </p>
+            </div>
+
+            <!-- Bouton pour recommencer le quiz -->
+            <button 
+                type="button"
+                onclick="restartQuiz()"
+                class="w-full py-3 px-5 rounded-2xl bg-rose-600 hover:bg-rose-700 active:scale-95 text-white font-medium text-sm sm:text-base shadow-md shadow-rose-500/25 transition-all duration-200 cursor-pointer">
+                Recommencer le quiz ✨
+            </button>
+        </div>
+    </div>
+
+    <!-- =====================================================================
+         LOGIQUE JAVASCRIPT & ZONES PERSONNALISABLES (8 POSSIBILITÉS : 4 OUI + 4 NON)
+         ===================================================================== -->
+    <script>
+        
+        /* ---------------------------------------------------------------------
+           1. PERSONNALISEZ VOS 4 QUESTIONS + LES 8 POSSIBILITÉS (4 OUI + 4 NON)
+           Chaque question contient :
+           - question : le texte de la question posée
+           - yesOutcome : la réaction/message si la personne répond "OUI"
+           - noOutcome  : la réaction/message si la personne répond "NON"
+           - extraChoices (Questions 2 à 4) : les 2 nouveaux choix affichés après "NON"
+           --------------------------------------------------------------------- */
+        const quizData = [
+            // =================================================================
+            // QUESTION 1 (Possibilité 1 : OUI  |  Possibilité 2 : NON)
+            // =================================================================
+            {
+                question: "Jolie Fille, est-ce que tu sais à quel point tu comptes pour moi ?",
+                // POSSIBILITÉ 1 (OUI à la Question 1) :
+                yesOutcome: "Mon cœur sourit déjà ! ❤️",
+                // POSSIBILITÉ 2 (NON à la Question 1) :
+                noOutcome: "Oh vraiment ? Tu sais qu'avant toa mon coeur cherchait encore car il manquait toujours un truc, il le sentait même s'il pouvait pas l'expliquer, mais il te manquait Fille de mes rêves, tu es celle que mon coeur aime. Allez, avoue :",
+            },
+
+            // =================================================================
+            // QUESTION 2 (Possibilité 3 : OUI  |  Possibilité 4 : NON + 2 choix)
+            // =================================================================
+            {
+                question: "Est-ce que tu te souviens Aurore, de notre tout premier moment ensemble ?",
+                // POSSIBILITÉ 3 (OUI à la Question 2) :
+                yesOutcome: "Moi aussi, je m'en souviens comme si c'était hier ✨",
+                // POSSIBILITÉ 4 (NON à la Question 2 - affiche le petit message + 2 choix) :
+                noOutcome: "Ce Samedi, il y en a plein mais jamais il y un comme celui-là. On était impatient d'être tous seuls, chacun priait afin que cela arrive, comme si notre vie dépendait. J'ai jamais eu hâte d'être seul avec quelqu'un. Chaque regard parlait plus que les mots, et chaque mot de ta voix faisait jaillir une joie jamais ressentit auparavant, on riait on on s'éclatait de rire et je me rappele de m'être literalement allonger par terre, tellement tu me faisait rigoler, tu es drole, belle et super sexy.",
+                extraChoices: [
+                    "J'avoue, je m'en souviens ! 🥰",
+                    "Ok! ✨"
+                ]
+            },
+
+            // =================================================================
+            // QUESTION 3 (Possibilité 5 : OUI  |  Possibilité 6 : NON + 2 choix)
+            // =================================================================
+            {
+                question: "Est-ce que tu penses que nous formons une belle équipe tous les deux ?",
+                // POSSIBILITÉ 5 (OUI à la Question 3) :
+                yesOutcome: "La meilleure équipe du monde ! 💕",
+                // POSSIBILITÉ 6 (NON à la Question 3 - affiche le petit message + 2 choix) :
+                noOutcome: "Tu as toujours ma coequipière préférée, tu l'es encore, nou tuju ap bien atann nou sou may yo, mayè pa genyen pase nou, lè sa pa voisin an mal wè, se ak direktè a map pale sou on livre ki pa janm fini..... rirrr pa gen meyè ekip ke sa🙈 Réfléchis bien avant de choisir :",
+                extraChoices: [
+                    "Oui, la meilleure équipe ! 💕",
+                    "C'est vrai, on est inséparables 😍"
+                ]
+            },
+            
+            // =================================================================
+            // QUESTION 4 (Possibilité 7 : OUI  |  Possibilité 8 : NON + 2 choix)
+            // =================================================================
+            {
+                question: "Es-tu prêt(e) à découvrir le petit mot que j'ai écrit pour toi ?",
+                // POSSIBILITÉ 7 (OUI à la Question 4) :
+                yesOutcome: "Prépare ton sourire, c'est juste pour toi... 💌",
+                // POSSIBILITÉ 8 (NON à la Question 4 - affiche le petit message + 2 choix) :
+                noOutcome: "Tu n'as pas le choix, je l'ai écrit spécialement pour toi ! 💌",
+                extraChoices: [
+                    "Ok, montre-moi vite ! ❤️",
+                    "Je suis prêt(e), ouvre la lettre ✨"
+                ]
+            }
+        ];
+
+        /* ---------------------------------------------------------------------
+           2. PERSONNALISEZ LES MESSAGES FINAUX SELON SES RÉPONSES (OUI vs NON)
+           Vous pouvez écrire votre message personnel entre les guillemets inversés (` ... `)
+           --------------------------------------------------------------------- */
+        const finalModalTitle = "Un petit mot pour toi ❤️";
+
+        // Message final si elle a répondu majoritairement OUI :
+        const customFinalMessageMostlyYes = `[]
+
+Tu as dit Oui avec le cœur, et je voulais simplement te dire à quel point je suis sincèrement désolé KeMa, I mean it. Je t'avais promis que ce que jai fait hier soir ne se reproduira pas, mais une fois de plus, jai merdé, même si tu me cassait les couilles hier soir ( riirrr), cela ne justifie pas ma réaction. Je sais que ça fait grave mal, et je peux le sentir au plus profond de moa, je suis faché contre moa-même. Ton Humain te demande PARDON mon ange. JE SUIS DESOLE MADANM MW. ✨`;
+
+        // Message final si elle a cliqué plusieurs fois sur NON (taquine) :
+        const customFinalMessageMostlyNo = `[]
+
+Même quand tu essaies de dire Non, Je sais que c'est parce que tu es faché, mais sache que je suis vraiment désolé, je ferai de mon mieux afin que cela ne se reproduise. Je t'aime ou encore AS YOU WISH A MILLION TIME. Merci d'être dans ma vie ! ❤️`;
+
+        /* ---------------------------------------------------------------------
+           3. FONCTIONNEMENT DU QUIZ (Ne pas modifier sauf besoin)
+           --------------------------------------------------------------------- */
+        let currentQuestionIndex = 0;
+        let yesCount = 0;
+        let noCount = 0;
+        let userAnswers = []; // Garde en mémoire toutes les réponses
+        let isAnimating = false;
+
+        // Références aux éléments HTML
+        const questionTextEl = document.getElementById('question-text');
+        const stepIndicatorEl = document.getElementById('step-indicator');
+        const progressBarEl = document.getElementById('progress-bar');
+        const noMessageBoxEl = document.getElementById('no-message-box');
+        const noMessageTextEl = document.getElementById('no-message-text');
+        const defaultButtonsEl = document.getElementById('default-buttons');
+        const extraChoicesButtonsEl = document.getElementById('extra-choices-buttons');
+        const extraChoice1El = document.getElementById('extra-choice-1');
+        const extraChoice2El = document.getElementById('extra-choice-2');
+        const finalModalEl = document.getElementById('final-modal');
+        const finalTitleEl = document.getElementById('final-title');
+        const finalMessageEl = document.getElementById('final-message');
+
+        // Initialisation au chargement de la page
+        function initQuiz() {
+            currentQuestionIndex = 0;
+            yesCount = 0;
+            noCount = 0;
+            userAnswers = [];
+            finalTitleEl.textContent = finalModalTitle;
+            finalMessageEl.textContent = customFinalMessageMostlyYes;
+            resetQuestionState();
+            updateQuestionDisplay(false);
+        }
+
+        // Réinitialise l'affichage des boutons Oui/Non et cache le message intermédiaire
+        function resetQuestionState() {
+            noMessageBoxEl.classList.add('hidden');
+            noMessageBoxEl.classList.remove('no-feedback-animate');
+            extraChoicesButtonsEl.classList.add('hidden');
+            extraChoicesButtonsEl.classList.remove('grid');
+            defaultButtonsEl.classList.remove('hidden');
+            defaultButtonsEl.classList.add('grid');
+        }
+
+        // Affiche un petit message de réaction (pour OUI ou pour la Question 1 NON)
+        function showFeedbackToast(text) {
+            noMessageTextEl.textContent = text;
+            noMessageBoxEl.classList.remove('hidden');
+            noMessageBoxEl.classList.remove('no-feedback-animate');
+            void noMessageBoxEl.offsetWidth; // Relance l'animation proprement
+            noMessageBoxEl.classList.add('no-feedback-animate');
+        }
+
+        // Met à jour le texte de la question et la barre de progression
+        function updateQuestionDisplay(animate = true) {
+            const total = quizData.length;
+            const currentNumber = currentQuestionIndex + 1;
+
+            // Mise à jour du compteur et de la barre
+            stepIndicatorEl.textContent = `Question ${currentNumber} sur ${total}`;
+            progressBarEl.style.width = `${(currentNumber / total) * 100}%`;
+
+            if (animate) {
+                isAnimating = true;
+                questionTextEl.classList.remove('question-visible');
+                questionTextEl.classList.add('question-hidden');
+                noMessageBoxEl.classList.add('hidden');
+
+                setTimeout(() => {
+                    resetQuestionState();
+                    questionTextEl.textContent = quizData[currentQuestionIndex].question;
+                    questionTextEl.classList.remove('question-hidden');
+                    questionTextEl.classList.add('question-visible');
+                    isAnimating = false;
+                }, 5000);
+            } else {
+                resetQuestionState();
+                questionTextEl.textContent = quizData[currentQuestionIndex].question;
+            }
+        }
+
+        // Gestion du clic sur "Non" (4 possibilités NON : Questions 1, 2, 3 et 4)
+        function handleNoClick() {
+            if (isAnimating) return;
+
+            const currentData = quizData[currentQuestionIndex];
+
+            // À partir de la 2ème question (index >= 1), affiche le petit message + 2 autres choix
+            if (currentQuestionIndex >= 1) {
+                noCount++;
+                showFeedbackToast(currentData.noOutcome);
+
+                // Remplace Oui/Non par les 2 autres choix personnalisés
+                extraChoice1El.textContent = currentData.extraChoices[0];
+                extraChoice2El.textContent = currentData.extraChoices[1];
+                defaultButtonsEl.classList.add('hidden');
+                defaultButtonsEl.classList.remove('grid');
+                extraChoicesButtonsEl.classList.remove('hidden');
+                extraChoicesButtonsEl.classList.add('grid');
+            } else {
+                // Pour la 1ère question (Possibilité 2 : NON), affiche la réaction puis passe à la suite
+                noCount++;
+                isAnimating = true;
+                showFeedbackToast(currentData.noOutcome);
+                setTimeout(() => {
+                    isAnimating = false;
+                    handleAnswer('Non', true);
+                }, 18000);
+            }
+        }
+
+        // Gestion du clic sur l'un des 2 choix supplémentaires (après un "Non")
+        function handleExtraChoice(choiceNumber) {
+            if (isAnimating) return;
+            const currentData = quizData[currentQuestionIndex];
+            const chosenText = currentData.extraChoices[choiceNumber - 1];
+            handleAnswer(`Non -> ${chosenText}`, true);
+        }
+
+        // Enregistre la réponse (4 possibilités OUI ou suite après NON) et avance
+        function handleAnswer(answer, skipYesToast = false) {
+            if (isAnimating) return;
+
+            const currentData = quizData[currentQuestionIndex];
+
+            // Si la personne a cliqué directement sur "Oui" (Possibilités 1, 3, 5, 7)
+            if (answer === 'Oui' && !skipYesToast) {
+                yesCount++;
+                isAnimating = true;
+                showFeedbackToast(currentData.yesOutcome);
+
+                userAnswers.push({
+                    question: currentData.question,
+                    answer: answer
+                });
+
+                setTimeout(() => {
+                    isAnimating = false;
+                    goToNextOrFinish();
+                }, 5000);
+                return;
+            }
+
+            userAnswers.push({
+                question: currentData.question,
+                answer: answer
+            });
+
+            goToNextOrFinish();
+        }
+
+        // Passe à la question suivante ou ouvre la fenêtre finale
+        function goToNextOrFinish() {
+            if (currentQuestionIndex < quizData.length - 1) {
+                currentQuestionIndex++;
+                updateQuestionDisplay(true);
+            } else {
+                openFinalWindow();
+            }
+        }
+
+        // Affiche la petite fenêtre finale avec le message adapté aux réponses
+        function openFinalWindow() {
+            if (noCount > yesCount) {
+                finalMessageEl.textContent = customFinalMessageMostlyNo;
+            } else {
+                finalMessageEl.textContent = customFinalMessageMostlyYes;
+            }
+            finalModalEl.classList.remove('hidden');
+            finalModalEl.classList.add('flex');
+        }
+
+        // Ferme la fenêtre finale et remet le quiz à zéro
+        function restartQuiz() {
+            finalModalEl.classList.add('hidden');
+            finalModalEl.classList.remove('flex');
+            currentQuestionIndex = 0;
+            yesCount = 0;
+            noCount = 0;
+            userAnswers = [];
+            updateQuestionDisplay(true);
+        }
+        
+
+        // Lancement au démarrage
+        window.onload = initQuiz;
+    </script>
+</body>
+</html>
